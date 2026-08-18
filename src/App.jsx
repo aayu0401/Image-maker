@@ -7,6 +7,7 @@ import RenderVisualizer from './components/RenderVisualizer';
 import VideoPlayer from './components/VideoPlayer';
 import StoryboardBuilder from './components/StoryboardBuilder';
 import ShowcaseGallery from './components/ShowcaseGallery';
+import CharacterCreator from './components/CharacterCreator';
 import ApiSettingsModal from './components/ApiSettingsModal';
 
 import { AI_MODELS, CAMERA_PRESETS } from './data/modelsData';
@@ -177,6 +178,17 @@ export default function App() {
           />
         ) : (
           <>
+            {/* 3D CHARACTER CREATOR TAB */}
+            {activeTab === 'character' && (
+              <CharacterCreator 
+                onCreateCharacterVideo={(charData) => {
+                  setPrompt(charData.prompt);
+                  if (charData.characterAnchor) setCharacterAnchor(charData.characterAnchor);
+                  handleStartGeneration();
+                }}
+              />
+            )}
+
             {/* PLAYER TAB */}
             {activeTab === 'player' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

@@ -30,6 +30,15 @@ export default function Header({ activeTab, setActiveTab, activeModel, onOpenApi
         {/* Tab Navigation — Simple labels */}
         <nav className="nav-tabs">
           <button 
+            className={`nav-tab-btn ${activeTab === 'character' ? 'active' : ''}`}
+            onClick={() => setActiveTab('character')}
+            title="Create 3D Pixar & Cartoon Characters"
+          >
+            <User size={16} />
+            <span>🧸 3D Characters</span>
+          </button>
+
+          <button 
             className={`nav-tab-btn ${activeTab === 'player' ? 'active' : ''}`}
             onClick={() => setActiveTab('player')}
             title="Watch and customize generated video"
