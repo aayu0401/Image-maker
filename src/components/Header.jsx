@@ -1,5 +1,5 @@
 import React from 'react';
-import { Video, Sparkles, Key, Film, BookOpen, Image, Star } from 'lucide-react';
+import { Video, Sparkles, Key, Film, BookOpen, Image, Star, User } from 'lucide-react';
 
 export default function Header({ activeTab, setActiveTab, activeModel, onOpenApiModal, hasApiKey }) {
   return (
