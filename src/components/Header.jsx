@@ -59,10 +59,10 @@ export default function Header({ activeTab, setActiveTab, activeModel, onOpenApi
           <button 
             className={`nav-tab-btn ${activeTab === 'storyboard' ? 'active' : ''}`}
             onClick={() => setActiveTab('storyboard')}
-            title="Plan a multi-scene video"
+            title="Create multi-scene 3D movies and cartoons"
           >
             <BookOpen size={16} />
-            <span>📖 Plan Scenes</span>
+            <span>📖 Movie Script Creator</span>
           </button>
 
           <button 

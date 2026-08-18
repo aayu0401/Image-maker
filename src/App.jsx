@@ -287,9 +287,18 @@ export default function App() {
             {/* STORYBOARD TAB */}
             {activeTab === 'storyboard' && (
               <StoryboardBuilder 
-                onRenderSequence={(scenes) => {
-                  setPrompt(scenes[0].prompt);
-                  setActiveTab('studio');
+                onRenderSequence={(movieData) => {
+                  if (movieData.prompt) {
+                    setPrompt(movieData.prompt);
+                  } else if (Array.isArray(movieData) && movieData[0]) {
+                    setPrompt(movieData[0].prompt);
+                  }
+                  if (movieData.duration) {
+                    setDuration(movieData.duration);
+                  }
+                  if (movieData.characterAnchor) {
+                    setCharacterAnchor(movieData.characterAnchor);
+                  }
                   handleStartGeneration();
                 }}
               />
