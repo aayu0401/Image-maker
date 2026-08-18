@@ -10,19 +10,25 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
   const videoRef = useRef(null);
   const animRef = useRef(null);
 
+  const frameRef = useRef(0);
+  const [displayFrame, setDisplayFrame] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [colorGrade, setColorGrade] = useState('default');
   const [showVoiceover, setShowVoiceover] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [currentFrame, setCurrentFrame] = useState(0);
   const [isExporting, setIsExporting] = useState(false);
   const [playerMode, setPlayerMode] = useState(videoData.realVideoUrl ? 'real' : 'canvas');
 
   const durationSec = videoData.duration || 60;
-  const totalFrames = durationSec * 60;
+  const totalFrames = Math.max(1, durationSec * 60);
   const hasRealVideo = Boolean(videoData.realVideoUrl);
+
+  useEffect(() => {
+    frameRef.current = 0;
+    setDisplayFrame(0);
+  }, [videoData]);
 
   useEffect(() => {
     confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 } });
@@ -32,24 +38,49 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
     };
   }, []);
 
-  // Canvas animation engine (prompt-driven)
+  // Canvas animation engine (prompt-driven, frameRef for ultra-smooth 60fps)
   useEffect(() => {
     if (playerMode !== 'canvas' || !canvasRef.current) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    let frame = currentFrame;
+    let lastTime = performance.now();
 
-    function render() {
+    function render(now) {
       if (isPlaying) {
-        frame = (frame + 1) % totalFrames;
-        setCurrentFrame(frame);
+        const delta = now - lastTime;
+        if (delta >= 16) {
+          lastTime = now;
+          frameRef.current = (frameRef.current + 1) % totalFrames;
+        }
       }
-      renderPromptFrame(ctx, canvas.width, canvas.height, frame, totalFrames, videoData.prompt || '', videoData.styleName || '', colorGrade);
-      if (isPlaying) animRef.current = requestAnimationFrame(render);
+
+      renderPromptFrame(
+        ctx,
+        canvas.width,
+        canvas.height,
+        frameRef.current,
+        totalFrames,
+        videoData.prompt || '',
+        videoData.styleName || '',
+        colorGrade
+      );
+
+      if (isPlaying) {
+        animRef.current = requestAnimationFrame(render);
+      }
     }
-    render();
-    return () => { if (animRef.current) cancelAnimationFrame(animRef.current); };
-  }, [isPlaying, currentFrame, totalFrames, videoData, colorGrade, playerMode]);
+
+    animRef.current = requestAnimationFrame(render);
+
+    const interval = setInterval(() => {
+      setDisplayFrame(frameRef.current);
+    }, 150);
+
+    return () => {
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+      clearInterval(interval);
+    };
+  }, [isPlaying, totalFrames, videoData, colorGrade, playerMode]);
 
   // When switching to real video mode, pause canvas
   useEffect(() => {
@@ -65,14 +96,20 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
   const handleScrub = (e) => {
     const pct = parseFloat(e.target.value);
     if (playerMode === 'canvas') {
-      setCurrentFrame(Math.floor((pct / 100) * totalFrames));
+      const targetFrame = Math.floor((pct / 100) * totalFrames);
+      frameRef.current = targetFrame;
+      setDisplayFrame(targetFrame);
+      if (canvasRef.current) {
+        const ctx = canvasRef.current.getContext('2d');
+        renderPromptFrame(ctx, canvasRef.current.width, canvasRef.current.height, targetFrame, totalFrames, videoData.prompt || '', videoData.styleName || '', colorGrade);
+      }
     } else if (videoRef.current) {
       videoRef.current.currentTime = (pct / 100) * (videoRef.current.duration || durationSec);
     }
   };
 
   const handleExportSRT = () => {
-    const srt = `1\n00:00:00,000 --> 00:00:05,000\n${videoData.prompt.substring(0, 80)}\n\n2\n00:00:05,000 --> 00:00:15,000\n${videoData.characterAnchor || 'Scene continues...'}\n`;
+    const srt = `1\n00:00:00,000 --> 00:00:05,000\n${(videoData.prompt || '').substring(0, 80)}\n\n2\n00:00:05,000 --> 00:00:15,000\n${videoData.characterAnchor || 'Scene continues...'}\n`;
     const blob = new Blob([srt], { type: 'text/plain' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -81,7 +118,7 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
   };
 
   const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const currentSec = playerMode === 'canvas' ? Math.floor((currentFrame / totalFrames) * durationSec) : 0;
+  const currentSec = playerMode === 'canvas' ? Math.floor((displayFrame / totalFrames) * durationSec) : 0;
 
   const handleCopyPrompt = () => { navigator.clipboard.writeText(videoData.prompt); setCopied(true); setTimeout(() => setCopied(false), 2000); };
   const handleCopyLink = () => { navigator.clipboard.writeText(window.location.href); setCopiedLink(true); setTimeout(() => setCopiedLink(false), 2000); };
@@ -219,7 +256,7 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
             padding: '22px 20px 14px', display: 'flex', flexDirection: 'column', gap: '10px', zIndex: 10
           }}>
             <input type="range" min="0" max="100"
-              value={playerMode === 'canvas' ? (currentFrame / totalFrames) * 100 : 0}
+              value={playerMode === 'canvas' ? (displayFrame / totalFrames) * 100 : 0}
               onChange={handleScrub}
               style={{ width: '100%', accentColor: 'var(--accent-amber)', height: '6px', cursor: 'pointer' }}
             />
@@ -236,7 +273,7 @@ export default function VideoPlayer({ videoData, onRemix, onNewGeneration }) {
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                {playerMode === 'canvas' && <span className="badge badge-cyan">Frame {currentFrame}/{totalFrames}</span>}
+                {playerMode === 'canvas' && <span className="badge badge-cyan">Frame {displayFrame}/{totalFrames}</span>}
                 <button
                   onClick={() => {
                     const el = playerMode === 'real' ? videoRef.current : canvasRef.current;
